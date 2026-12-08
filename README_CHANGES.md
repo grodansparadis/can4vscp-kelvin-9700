@@ -7,6 +7,8 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 ## Unreleased
 
+- Fixed firmware bugs: ADC buffer read while the ISR could change it, voltage divided by 1025, division by zero for an ADC reading of 0, unused registers read uninitialised data, Kelvin2Celsius units.
+- Corrected spelling in documentation, MDF and comments, the CAN4VSCP bus name and mailto links.
 - Updated license to CERN (fce27cd)
 - Changed license to MIT (270bd00)
 - Updated docs (2325faf)

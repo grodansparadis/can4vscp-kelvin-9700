@@ -1,7 +1,7 @@
 
 /*
  * Author: AKHE
- * Copyright (C) 1012-2014 Ake Hedman, Grodans Paradis AB
+ * Copyright (C) 2012-2014 Ake Hedman, Grodans Paradis AB
  *
  * This software is provided 'as-is', without any express or implied
  * warranty.  In no event will the authors be held liable for any damages
@@ -67,5 +67,5 @@ double Celsius2Kelvin(double tc)
 
 double Kelvin2Celsius(double tf)
 {
-    return ( tf - 273.16);
+    return ( tf - 27316.0);  // Hundredths of a degree, as Celsius2Kelvin
 }

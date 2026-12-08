@@ -82,11 +82,11 @@ uint8_t calibration_index = 0;
 // Global Variable Declarations
 int16_t current_temp[6]; // Current temperature
 
-uint8_t adc[NUMBER_OF_TEMP_SERIES * 12]; // Current ADC values
-uint8_t adc_conversion_flags; // Bits to flag new adc values
+volatile uint8_t adc[NUMBER_OF_TEMP_SERIES * 12]; // Current ADC values (written by the ISR)
+volatile uint8_t adc_conversion_flags; // Bits to flag new adc values
 uint8_t adc_series_counter; // Series counter
 
-uint32_t measurement_clock; // Clock for measurments
+uint32_t measurement_clock; // Clock for measurements
 uint32_t timeout_clock; // Clock used ofr timeouts
 uint8_t seconds; // counter for seconds
 
@@ -157,7 +157,7 @@ void interrupt low_priority interrupt_at_low_vector(void)
 	}
 
 	// Check ADC
-	if (PIR1bits.ADIF) {
+	if (PIE1bits.ADIE && PIR1bits.ADIF) {
 
 		switch (0x3C & ADCON0) {
 
@@ -361,7 +361,7 @@ void main()
 		}
 
 
-		// do a meaurement if needed
+		// do a measurement if needed
 		if (measurement_clock > 1000) {
 
 			measurement_clock = 0;
@@ -419,14 +419,24 @@ void doWork(void)
 
 	for (i = 0; i < 6; i++) {
 
-		if (adc_conversion_flags & 1 << i) {
+		if (adc_conversion_flags & (1 << i)) {
 
-			// Calulate mean value for this adc
+			uint8_t adcInterruptEnabled = PIE1bits.ADIE;
+
+			// Calculate mean value for this adc while the ISR can not change it
+			PIE1bits.ADIE = 0;
 			mean_adc = 0;
 			for (j = 0; j < NUMBER_OF_TEMP_SERIES; j++) {
 				mean_adc += ((uint16_t) adc[12 * j + 2 * i])*256 + adc[12 * j + 2 * i + 1];
 			}
 			mean_adc = mean_adc / NUMBER_OF_TEMP_SERIES;
+
+			// Reset flag
+			adc_conversion_flags &= ~(1 << i);
+			PIE1bits.ADIE = adcInterruptEnabled;
+
+			// No reading (or an open input): nothing to calculate, avoid division by zero
+			if (0 == mean_adc) continue;
 
 			if (1) {
 
@@ -440,13 +450,13 @@ void doWork(void)
 					readEEPROM(2 * i + EEPROM_B_CONSTANT0_LSB);
 				Rinf = 10000.0 * exp(B / -298.15);
 				//itemp = Rinf * 10000;
-				v = 5.0 * (double) mean_adc / 1025;
+				v = 5.0 * (double) mean_adc / 1024;
 				//itemp = v * 100;
 				resistance = (calVoltage - 10000.0 * v) / v;
 				//itemp = r;
 				temp = ((double) B) / log(resistance / Rinf);
 				//itemp = log(r/Rinf);
-				temp = temp - 273.15; // Convert Kelvin to Celcius
+				temp = temp - 273.15; // Convert Kelvin to Celsius
 				current_temp[ i ] = (current_temp[ i ] + ((long) (temp * 100) + getCalibrationValue(i))) / 2;
 
 			} else {
@@ -485,9 +495,6 @@ void doWork(void)
 				writeEEPROM(2 * i + EEPROM_ABSOLUT_HIGH0_MSB, current_temp[ i ] >> 8);
 				writeEEPROM(2 * i + EEPROM_ABSOLUT_HIGH0_LSB, 0xff & current_temp[ i ]);
 			}
-
-			// Reset flag
-			adc_conversion_flags &= ~(1 << i);
 
 		}
 	}
@@ -532,7 +539,7 @@ void doWork(void)
 					low_alarm |= (1 << i);
 
 					// Set module alarm flag
-					// Note that this bit is set even if we are uanble
+					// Note that this bit is set even if we are unable
 					// to send an alarm event.
 					vscp_alarmstatus |= MODULE_LOW_ALARM;
 
@@ -601,11 +608,11 @@ void doWork(void)
 
 				if (current_temp[ i ] > setpoint) {
 
-					// We have a low alarm condition
+					// We have a high alarm condition
 					high_alarm |= (1 << i);
 
 					// Set module alarm flag
-					// Note that this bit is set even if we are uanble
+					// Note that this bit is set even if we are unable
 					// to send an alarm event.
 
 					vscp_alarmstatus |= MODULE_HIGH_ALARM;
@@ -937,7 +944,7 @@ void init_app_ram(void)
 
 	char i;
 
-	measurement_clock = 0; // start a new meaurement cycle
+	measurement_clock = 0; // start a new measurement cycle
 	seconds = 0;
 
 	// no temp. reads yet
@@ -1065,7 +1072,7 @@ void init_app_eeprom(void)
 	writeEEPROM(EEPROM_SENSOR5_ZONE, DEFAULT_SENSOR_ZONE);
 	writeEEPROM(EEPROM_SENSOR5_SUBZONE, DEFAULT_SENSOR_SUBZONE);
 
-	// Absolut low temperatures
+	// Absolute low temperatures
 
 	writeEEPROM(EEPROM_ABSOLUT_LOW0_MSB, DEFAULT_LOW_MSB);
 	writeEEPROM(EEPROM_ABSOLUT_LOW0_LSB, DEFAULT_LOW_LSB);
@@ -1085,7 +1092,7 @@ void init_app_eeprom(void)
 	writeEEPROM(EEPROM_ABSOLUT_LOW5_MSB, DEFAULT_LOW_MSB);
 	writeEEPROM(EEPROM_ABSOLUT_LOW5_LSB, DEFAULT_LOW_LSB);
 
-	// Absolut high temperatures
+	// Absolute high temperatures
 
 	writeEEPROM(EEPROM_ABSOLUT_HIGH0_MSB, DEFAULT_HIGH_MSB);
 	writeEEPROM(EEPROM_ABSOLUT_HIGH0_LSB, DEFAULT_HIGH_LSB);
@@ -1220,7 +1227,7 @@ void handle_sync(void)
 
 uint8_t vscp_readAppReg(unsigned char reg)
 {
-	uint8_t rv;
+	uint8_t rv = 0;		// Unused registers read 0
 	//int tmpval;
 	//uint8_t val, checksum;
 	//uint8_t unit = (0x03 & readEEPROM(EEPROM_CONTROLREG0));
@@ -1559,7 +1566,7 @@ uint8_t vscp_readAppReg(unsigned char reg)
 			rv = readEEPROM(EEPROM_SENSOR0_ZONE);
 			break;
 
-			// Subzone for senor 0
+			// Subzone for sensor 0
 		case 0x4B:
 			rv = readEEPROM(EEPROM_SENSOR0_SUBZONE);
 			break;
@@ -1569,7 +1576,7 @@ uint8_t vscp_readAppReg(unsigned char reg)
 			rv = readEEPROM(EEPROM_SENSOR0_ZONE);
 			break;
 
-			// Subzone for senor 1
+			// Subzone for sensor 1
 		case 0x4D:
 			rv = readEEPROM(EEPROM_SENSOR0_SUBZONE);
 			break;
@@ -1579,7 +1586,7 @@ uint8_t vscp_readAppReg(unsigned char reg)
 			rv = readEEPROM(EEPROM_SENSOR0_ZONE);
 			break;
 
-			// Subzone for senor 2
+			// Subzone for sensor 2
 		case 0x4F:
 			rv = readEEPROM(EEPROM_SENSOR0_SUBZONE);
 			break;
@@ -1589,7 +1596,7 @@ uint8_t vscp_readAppReg(unsigned char reg)
 			rv = readEEPROM(EEPROM_SENSOR0_ZONE);
 			break;
 
-			// Subzone for senor 3
+			// Subzone for sensor 3
 		case 0x51:
 			rv = readEEPROM(EEPROM_SENSOR0_SUBZONE);
 			break;
@@ -1599,7 +1606,7 @@ uint8_t vscp_readAppReg(unsigned char reg)
 			rv = readEEPROM(EEPROM_SENSOR0_ZONE);
 			break;
 
-			// Subzone for senor 4
+			// Subzone for sensor 4
 		case 0x53:
 			rv = readEEPROM(EEPROM_SENSOR0_SUBZONE);
 			break;
@@ -1609,7 +1616,7 @@ uint8_t vscp_readAppReg(unsigned char reg)
 			rv = readEEPROM(EEPROM_SENSOR0_ZONE);
 			break;
 
-			// Subzone for senor 5
+			// Subzone for sensor 5
 		case 0x55:
 			rv = readEEPROM(EEPROM_SENSOR0_SUBZONE);
 			break;

@@ -31,7 +31,7 @@
 #include "main.h"
 
 // Defines the number of samples that is taken for each sensor
-// An avarage temperature is calulated of this number of samples.
+// An average temperature is calculated of this number of samples.
 #define NUMBER_OF_TEMP_SERIES   80
 
 //
@@ -41,7 +41,7 @@
 // Default value for control register
 // bit 0,1 - 01 = Celsius
 // Bit 2 - 0 Reserved bit
-// Bit 3 = 0 Low alarm diabled
+// Bit 3 = 0 Low alarm disabled
 // Bit 4 = 0 High alarm disabled
 // Bit 5 = 0 Alarm is sent
 // Bit 6 = 0 Normal TurnOn/Off
@@ -56,7 +56,7 @@
 #define MASK_CONTROL_TURNX_INVERT           0x40
 #define MASK_CONTROL_CONTINUOUS             0x80
 
-// Default report interval fro sensor 0
+// Default report interval for sensor 0
 #define DEFAULT_REPORT_INTERVAL_SENSOR0     10
 
 // Default report interval for sensor 1-5
@@ -100,12 +100,12 @@
 #define DEFAULT_SENSOR_ZONE                 0
 #define DEFAULT_SENSOR_SUBZONE              0
 
-// Default absolut low value
+// Default absolute low value
 // Set to +327.67 degrees celsius
 #define DEFAULT_LOW_MSB                     0x7f
 #define DEFAULT_LOW_LSB                     0xff
 
-// Default absolut high value
+// Default absolute high value
 // Set to -327.68 degrees celsius
 #define DEFAULT_HIGH_MSB                    0x80
 #define DEFAULT_HIGH_LSB                    0x00
@@ -142,7 +142,7 @@
 // Default value for control register
 // bit 0,1 - Temperature
 // Bit 2 - Reserved bit
-// Bit 3 = Low alarm eanble
+// Bit 3 = Low alarm enable
 // Bit 4 = High alarm enable
 // Bit 5 = Enable TurnOn/Off
 // Bit 6 = Enable invert TurnOn/TurnOff
@@ -252,7 +252,7 @@
 #define EEPROM_SENSOR5_ZONE         0x7D
 #define EEPROM_SENSOR5_SUBZONE      0x7E
 
-// Absolut low temperatures
+// Absolute low temperatures
 
 #define EEPROM_ABSOLUT_LOW0_MSB     0x7F
 #define EEPROM_ABSOLUT_LOW0_LSB     0x80
@@ -272,7 +272,7 @@
 #define EEPROM_ABSOLUT_LOW5_MSB     0x89
 #define EEPROM_ABSOLUT_LOW5_LSB     0x8A
 
-// Absolut high temperatures
+// Absolute high temperatures
 
 #define EEPROM_ABSOLUT_HIGH0_MSB    0x8B
 #define EEPROM_ABSOLUT_HIGH0_LSB    0x8C
